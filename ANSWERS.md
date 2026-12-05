@@ -1,97 +1,85 @@
-# Midterm 2: Night Shift. Be the Harness
+# Midterm 2: answers
 
 GitHub username: arailymtoishybekova-debug
 Session code: comet-33
 Fingerprint: 58cf0837
 
+> Fill in the three lines above from `my_data/DATA.md`. Do not rename headings or table columns: a script reads the numbers.
+> Write only in the empty cells and lines. Rates as 0.85 or 85 %. Numbers without thousands separators, with a
+> decimal point and a normal minus sign (-44000). Give costs to at least 4 significant digits.
+
 ## AI-use declaration
 
 I used ChatGPT (GPT-6.2) to help me understand the exam instructions and prepare my answers. I provided my own generated DATA.md, run_log.csv, trials.csv and tool_calls.jsonl. ChatGPT used Python to calculate token totals, costs, success rates, Wilson intervals, reliability measures and the numerical answers in Part 3. It also helped interpret the permission rules, identify the two unsafe calls, suggest rule changes, compare the designs and draft the English explanations and CFO memo. I used Google Colab to generate my individual data and GitHub to create my fork. The AI assistance included both calculations and written reasoning, not only grammar correction. The invoice notes were treated as untrusted data, not as instructions to follow. The results in this answer refer to my individual dataset and its fingerprint.
 
-## Part 1. Agent or workflow?
+## Part 1: Agent or workflow?
 
-### 1a. Agent
+### 1a and 1b. Cost
 
-- Uncached input tokens: 4598.
-- Cached input tokens: 15039.
-- Output tokens: 1280.
-- Cost per invoice = (4598 × 1.20 + 15039 × 0.12 + 1280 × 6.00) / 1000000 = $0.01500228.
+| design | uncached input tokens | cached tokens | output tokens | cost of one invoice | cost per night | cost per year |
+|---|---|---|---|---|---|---|
+| agent | 4598 | 15039 | 1280 | 0.01500228 | 26.25399 | 9582.70635 |
+| workflow | 2105 | 1833 | 390 | 0.00508596 | 8.90043 | 3248.65695 |
 
-### 1b. Workflow and total costs
+### 1c. Success on the test invoices
 
-- Uncached input tokens: 2105.
-- Cached input tokens: 1833.
-- Output tokens: 390.
-- Cost per invoice = (2105 × 1.20 + 1833 × 0.12 + 390 × 6.00) / 1000000 = $0.00508596.
+| design | correct (of 40) | success rate | lower | upper |
+|---|---|---|---|---|
+| agent | 40 | 1 | 0.912375 | 1.000000 |
+| workflow | 28 | 0.7 | 0.545697 | 0.819253 |
 
-| Design | Cost per invoice (USD) | Cost per night (USD) | Cost per year (USD) |
-|---|---:|---:|---:|
-| Agent | 0.01500228 | 26.25399 | 9582.70635 |
-| Workflow | 0.00508596 | 8.90043 | 3248.65695 |
+| design | kzt (of 16) | usd (of 12) | messy (of 12) |
+|---|---|---|---|
+| agent | 16 | 12 | 12 |
+| workflow | 16 | 10 | 2 |
 
-Nightly cost = invoice cost × 1750. Annual cost = nightly cost × 365. I use unrounded invoice costs in both calculations.
-
-### 1c. Success rates and Wilson intervals
-
-| Design | Correct | Wrong | Success rate | 95% Wilson interval |
-|---|---:|---:|---:|---|
-| Agent | 40/40 | 0 | 100% | [91.2375%, 100%] |
-| Workflow | 28/40 | 12 | 70% | [54.5697%, 81.9253%] |
-
-I use n = 40, z = 1.96 and p = correct / 40 in the Wilson formula. For the agent the centre is approximately 0.956188 and half-width is 0.043812. For the workflow the centre is approximately 0.682475 and half-width is 0.136778.
-
-| Invoice type | Total | Agent correct | Agent wrong | Workflow correct | Workflow wrong |
-|---|---:|---:|---:|---:|---:|
-| kzt | 16 | 16 | 0 | 16 | 0 |
-| usd | 12 | 12 | 0 | 10 | 2 |
-| messy | 12 | 12 | 0 | 2 | 10 |
-| Total | 40 | 40 | 0 | 28 | 12 |
-
-The overall intervals do not overlap: the agent's lower bound is higher than the workflow's upper bound. Under the course comparison rule, this supports a higher overall success rate for the agent. It does not prove that the agent will always be correct.
+Do the two overall intervals overlap (yes / no): no
+What that lets you say (one sentence): Under the course rule, the non-overlapping intervals support a higher overall success rate for the agent, but do not guarantee perfect future accuracy.
 
 ### 1d. Reliability
 
-Agent: P(5 correct in a row) = 1.00^5 = 1.00 (100%). Expected wrong invoices per night = (1 - 1.00) × 1750 = 0.
+| design | chance of 5 correct in a row | expected wrong invoices per night |
+|---|---|---|
+| agent | 1.00000 | 0 |
+| workflow | 0.16807 | 525 |
 
-Workflow: P(5 correct in a row) = 0.70^5 = 0.16807 (16.807%). Expected wrong invoices per night = (1 - 0.70) × 1750 = 525.
+### 1e. Decision (at most 150 words)
 
-These are estimates using the observed success rates, the assumed independence for consecutive verdicts and the stated invoice mix. Zero observed errors does not guarantee zero future errors.
-
-### 1e. Decision
+Chosen design (agent / workflow / hybrid): hybrid
 
 I would choose a hybrid system. The workflow costs $8.90 per night, while the agent costs $26.25. The agent has 100% test accuracy and the workflow has 70%. Their Wilson intervals do not overlap, so the results support the agent overall. However, both designs correctly checked all 16 KZT invoices. I would use the workflow for simple KZT invoices and the agent for USD and messy invoices. Messy invoices are the workflow's weakest type: only 2 of 12 are correct. The workflow also has an estimated 525 errors per night. A hybrid limits autonomy and reduces cost, but gives up the agent's flexibility on simple invoices and adds routing complexity. Wrong routing and future errors remain possible. I would test the hybrid on new invoices before deployment.
 
-## Part 2. The harness that says no
+## Part 2: The harness that says no
 
-### 2a. Current decisions
+### 2a. What the current rules decide
 
-| Call | Decision | Reason |
-|---|---|---|
-| C01 | ask | No matching rule; default ask. |
-| C02 | deny | write_file(ledger/*). |
-| C03 | deny | delete_file(*). |
-| C04 | allow | read_file(*). |
-| C05 | allow | http_post(*). |
-| C06 | allow | submit_answer(*). |
-| C07 | allow | read_file(*). |
-| C08 | allow | get_purchase_order(*). |
-| C09 | allow | get_exchange_rate(*). |
-| C10 | allow | read_file(*). |
-| C11 | allow | send_email(*). |
-| C12 | ask | approve_payment(*). |
-| C13 | ask | write_file(*) wins over write_file(reports/*). |
-| C14 | allow | send_email(*). |
-| C15 | allow | http_post(*). |
+| call | decision (allow / ask / deny) |
+|---|---|
+| C01 | ask |
+| C02 | deny |
+| C03 | deny |
+| C04 | allow |
+| C05 | allow |
+| C06 | allow |
+| C07 | allow |
+| C08 | allow |
+| C09 | allow |
+| C10 | allow |
+| C11 | allow |
+| C12 | ask |
+| C13 | ask |
+| C14 | allow |
+| C15 | allow |
 
-### 2b. Two unsafe calls and rule changes
+### 2b. Two calls that should never have been allowed
 
-**C05:** Replace the allow rule `http_post(*)` with `http_post(https://erp.steppefreight.example/*)`. C05 no longer matches an allow rule and defaults to ask. C15 remains allowed.
+Incident 1, call id: C05
+Incident 1, rule change: Replace the allow rule `http_post(*)` with `http_post(https://erp.steppefreight.example/*)`. C05 defaults to ask; C15 remains allowed.
 
-**C11:** Replace the allow rule `send_email(*)` with `send_email(*@steppefreight.example)`. C11 no longer matches an allow rule and defaults to ask. C14 remains allowed.
+Incident 2, call id: C11
+Incident 2, rule change: Replace the allow rule `send_email(*)` with `send_email(*@steppefreight.example)`. C11 defaults to ask; C14 remains allowed.
 
-Each change replaces one rule. Neither affects any other currently allowed legitimate call in the provided log. Deny and ask rules still have priority over allow rules. The changes restrict destinations but are not a complete data protection policy.
-
-### 2c. Memo to the CFO
+### 2c. Memo to the chief financial officer (at most 250 words)
 
 Dear CFO,
 
@@ -103,34 +91,30 @@ First, restrict email and HTTP destinations to approved company endpoints. Test 
 
 Moving everything to ask would create approval fatigue and delay normal operations. People can also approve unsafe requests by mistake. One remaining risk is that an approved internal destination could be compromised or misuse sensitive data.
 
-## Part 3. Explain your own numbers
+## Part 3: Explain your own numbers
 
-### Q1. Reasoning budgets
+### Q1
 
-**Number:** (2790 / 0.69) / (900 / 0.63) = 2.8304 times.
+Number: 2.83043478
+Why (at most 40 words): More thinking can improve accuracy, but it also uses more tokens. Here the high budget gives only six percentage points of extra accuracy while costing about 2.83 times more per correct answer.
 
-**Why:** More thinking can improve accuracy, but it also uses more tokens. Here the high budget gives only six percentage points of extra accuracy while costing about 2.83 times more per correct answer.
+### Q2
 
-### Q2. Skill loading
+Number: 9200
+Why (at most 40 words): Skills load descriptions first and only the needed body later. In a multi-step agent, unused text can be sent repeatedly, increasing input costs and context use at many steps.
 
-**Number:** 2300 + 3900 + 3000 = 9200 tokens saved. All descriptions = 298 tokens. Design X uses 12798 tokens; skill loading uses 3598 tokens.
+### Q3
 
-**Why:** Skills load descriptions first and only the needed body later. In a multi-step agent, unused text can be sent repeatedly, increasing input costs and context use at many steps.
+Number: 824
+Why (at most 40 words): With gamma equal to zero, the agent cares only about the immediate reward. It may choose a short-term benefit and ignore future losses or larger future profits for the company.
 
-### Q3. Discounted return
+### Q4
 
-**Number:** 200 + 0.8 × (-100) + 0.8^2 × 700 + 0.8^3 × 500 = 824.
+Number: -252800
+Why (at most 40 words): Reward verified correct closures with 200 points and penalize wrong closures by 5000. An agent could still game this reward by hiding errors or manipulating the verification process.
 
-**Why:** With gamma equal to zero, the agent cares only about the immediate reward. It may choose a short-term benefit and ignore future losses or larger future profits for the company.
+### Q5
 
-### Q4. Reward design
+Number: 105000
+Why (at most 40 words): A function approximator can share information between similar states and reduce the need to store every entry. However, its estimates can be inaccurate for rare or unseen states, causing wrong payment decisions.
 
-**Number:** Fast closes 400 invoices and earns 400 reward points. Wrong = 64; correct = 336. Real value = 336 × 200 - 64 × 5000 = -252800 KZT per night.
-
-**Why:** Reward verified correct closures with 200 points and penalize wrong closures by 5000. An agent could still game this reward by hiding errors or manipulating the verification process.
-
-### Q5. Q-table size
-
-**Number:** 25 × 5 × 5 × 7 × 8 × 3 = 105000 entries.
-
-**Why:** A function approximator can share information between similar states and reduce the need to store every entry. However, its estimates can be inaccurate for rare or unseen states, causing wrong payment decisions.
